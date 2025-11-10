@@ -1,0 +1,321 @@
+#include <Servo.h>
+volatile long leftCount = 0;
+volatile long rightCount = 0;
+
+float distance_F;
+float distance_L;
+float distance_R;
+
+int ENCODER_LEFT_A = 2;
+int ENCODER_LEFT_B = 4;
+int ENCODER_RIGHT_A = 3;
+int ENCODER_RIGHT_B = 7;
+
+int TRIG_F =A4;
+int ECHO_F =A5;
+int TRIG_L =10;
+int ECHO_L =11;
+int TRIG_R =12;
+int ECHO_R =13;
+
+int ENA =6;
+int ENB =5;
+int IN1 =A2;
+int IN2 =8;
+int IN3 =A3;
+int IN4 =A1;
+
+int SERV1_pin = 9;
+int SERV2_pin = A0;
+
+
+Servo SERV1;
+Servo SERV2;
+
+
+
+
+void setup() {
+  Serial.begin(9600);
+//encoder
+  pinMode(ENCODER_LEFT_A,  INPUT_PULLUP);
+  pinMode(ENCODER_LEFT_B,  INPUT_PULLUP);
+  pinMode(ENCODER_RIGHT_A, INPUT_PULLUP);
+  pinMode(ENCODER_RIGHT_B, INPUT_PULLUP);
+//us
+  pinMode(TRIG_F, OUTPUT);
+  pinMode(ECHO_F, INPUT);
+  pinMode(TRIG_L, OUTPUT);
+  pinMode(ECHO_L, INPUT);
+  pinMode(TRIG_R, OUTPUT);
+  pinMode(ECHO_R, INPUT);
+
+attachInterrupt(digitalPinToInterrupt(ENCODER_LEFT_A), leftEncoder, CHANGE);
+attachInterrupt(digitalPinToInterrupt(ENCODER_RIGHT_A), rightEncoder, CHANGE);
+//motor driver
+  pinMode(ENA, OUTPUT);
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  pinMode(ENB, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+  //servo
+  SERV1.attach(SERV1_pin); 
+  SERV2.attach(SERV2_pin);
+
+
+ 
+  Serial.println("Robot ready!");
+}
+
+void loop() {
+  if (dL() > 6 && dL() < 18) {
+      rotate90DegreesLeft();
+      moveForward();
+      stopMotor(); 
+      servoGrab();
+    }
+
+  else if (dL() > 6) {
+    rotate90DegreesLeft();
+    moveForward();
+  }
+  else if (dF() > 6) {
+    moveForward();
+  }
+  else if (dR() > 6) {
+    rotate90DegreesRight();
+    moveForward();
+  }
+  delay(300);
+}
+
+//moveForward()
+//rotate90DegreesLeft()
+//rotate90DegreesRight()
+//dF()
+//dL()
+//dR()
+
+void servoGrab(){
+  SERV1.write(0);   
+  delay(800);
+  SERV2.write(0);   
+  delay(800);
+  SERV1.write(110);  
+
+}
+
+void servoPlace(){
+
+  SERV1.write(0);   
+  delay(800);
+  SERV2.write(110);  
+  delay(800);
+  SERV1.write(110); 
+}
+
+
+
+//////////////////////////////////////////////////////////////////  Encoder  //////////////////////////////////////////////////////////////////
+void leftEncoder() {
+  if (digitalRead(ENCODER_LEFT_A) == digitalRead(ENCODER_LEFT_B)) {
+    leftCount++;
+  } else {
+    leftCount--;
+  }
+}
+void rightEncoder() {
+  if (digitalRead(ENCODER_RIGHT_A) == digitalRead(ENCODER_RIGHT_B)) {
+    rightCount++;
+  } else {
+    rightCount--;
+  }
+}
+
+//////////////////////////////////////////////////////////////////  stopMotor  //////////////////////////////////////////////////////////////////
+void stopMotor() {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, LOW);
+  analogWrite(ENA, 0);
+  analogWrite(ENB, 0);
+}
+
+//////////////////////////////////////////////////////////////////  rotate90DegreesLeft  //////////////////////////////////////////////////////////////////
+void rotate90DegreesLeft() {
+  // รีเซ็ตเคานต์ให้ปลอดภัย
+  noInterrupts();
+  leftCount = 0;
+  rightCount = 0;
+  interrupts();
+
+  // ล้อซ้ายถอยหลัง, ล้อขวาเดินหน้า → หมุนซ้าย
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+
+  analogWrite(ENA, 100);
+  analogWrite(ENB, 100);
+
+  // รอจนกว่าจะหมุนครบ 36 พัลส์
+  while (abs(leftCount) < 36 && abs(rightCount) < 36) {
+    // รอให้ encoder นับครบ
+  }
+
+  stopMotor();
+
+  noInterrupts();
+  leftCount = 0;
+  rightCount = 0;
+  interrupts();
+}
+
+//////////////////////////////////////////////////////////////////  rotate90DegreesRight  //////////////////////////////////////////////////////////////////
+void rotate90DegreesRight() {
+  // รีเซ็ตเคานต์ให้ปลอดภัย
+  noInterrupts();
+  leftCount = 0;
+  rightCount = 0;
+  interrupts();
+
+  // ล้อซ้ายเดินหน้า, ล้อขวาถอยหลัง → หมุนขวา
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+
+  analogWrite(ENA, 100);
+  analogWrite(ENB, 100);
+
+  // รอจนกว่าจะหมุนครบ 36 พัลส์
+  while (abs(leftCount) < 36 && abs(rightCount) < 36) {
+    // รอให้ encoder นับครบ
+  }
+
+  stopMotor();
+
+  noInterrupts();
+  leftCount = 0;
+  rightCount = 0;
+  interrupts();
+}
+
+//////////////////////////////////////////////////////////////////  moveForward  //////////////////////////////////////////////////////////////////
+void moveForward() {
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+  analogWrite(ENA, 200);
+  analogWrite(ENB, 200);
+
+  noInterrupts();
+  leftCount = 0;
+  rightCount = 0;
+  interrupts();
+
+  //targetPulses = pi * Diameter of wheel: 3.14 * 7 = 21.98 cm
+  //1 cm = 144 ÷ 21.98 ≈ 6.55 
+  //1 block = 20cm: 6.55 * 20=
+  //
+  // *** แก้คอมเมนต์ (ข้อมูลเดิมผิด) ***
+  // ด้วย ISR แบบ CHANGE บนขา A จะนับได้ 2 เท่าจากเดิม ⇒ 288 พัลส์/รอบล้อ
+  // ดังนั้น 1 cm = 288 ÷ 21.98 ≈ 13.10 พัลส์
+  // 1 block = 20 cm ⇒ 13.10 * 20 ≈ 262 พัลส์
+  while (abs(leftCount) < 262 && abs(rightCount) < 262) {
+    // เดินไปจน encoder ถึงระยะ 1 ช่อง (20 ซม.)
+  }
+
+  stopMotor();
+}
+
+void movebackward() {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+  analogWrite(ENA, 200);
+  analogWrite(ENB, 200);
+
+  noInterrupts();
+  leftCount = 0;
+  rightCount = 0;
+  interrupts();
+
+  //targetPulses = pi * Diameter of wheel: 3.14 * 7 = 21.98 cm
+  //1 cm = 144 ÷ 21.98 ≈ 6.55 
+  //1 block = 20cm: 6.55 * 20=
+  //
+  // *** แก้คอมเมนต์ (ข้อมูลเดิมผิด) ***
+  // ด้วย ISR แบบ CHANGE บนขา A จะนับได้ 2 เท่าจากเดิม ⇒ 288 พัลส์/รอบล้อ
+  // ดังนั้น 1 cm = 288 ÷ 21.98 ≈ 13.10 พัลส์
+  // 1 block = 20 cm ⇒ 13.10 * 20 ≈ 262 พัลส์
+  while (abs(leftCount) < 262 && abs(rightCount) < 262) {
+    // เดินไปจน encoder ถึงระยะ 1 ช่อง (20 ซม.)
+  }
+
+  stopMotor();
+}
+
+//////////////////////////////////////////////////////////////////  Ultrasonic Front  //////////////////////////////////////////////////////////////////
+float dF(){
+  //send trig
+  digitalWrite(TRIG_F, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_F, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_F, LOW);
+
+  // echo
+  unsigned long t = pulseIn(ECHO_F, HIGH, 25000UL); // timeout ~25ms
+  if (t == 0) {
+    distance_F = 400.0; // ไม่มี echo → ถือว่าไกลมาก
+  } else {
+    // distance
+    distance_F = t * 0.034f / 2.0f;
+  }
+  return distance_F;
+}
+
+//////////////////////////////////////////////////////////////////  Ultrasonic Left  //////////////////////////////////////////////////////////////////
+float dL(){
+  //send trig
+  digitalWrite(TRIG_L, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_L, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_L, LOW);
+
+  // echo
+  unsigned long t = pulseIn(ECHO_L, HIGH, 25000UL);
+  if (t == 0) {
+    distance_L = 400.0;
+  } else {
+    // distance
+    distance_L = t * 0.034f / 2.0f;
+  }
+  return distance_L;
+}
+
+//////////////////////////////////////////////////////////////////  Ultrasonic Right  //////////////////////////////////////////////////////////////////
+float dR(){
+  //send trig
+  digitalWrite(TRIG_R, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_R, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_R, LOW);
+
+  // echo
+  unsigned long t = pulseIn(ECHO_R, HIGH, 25000UL);
+  if (t == 0) {
+    distance_R = 400.0;
+  } else {
+    // distance
+    distance_R = t * 0.034f / 2.0f;
+  }
+  return distance_R;
+}
